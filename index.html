@@ -6,8 +6,8 @@
 <title>NASA — Planetary Analog Intelligence</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%230a1428'/><text x='16' y='22' text-anchor='middle' fill='%2338d8ff' font-size='16' font-family='Arial'>☉</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261115-analog-cards-v1">
-<link rel="stylesheet" href="planets.css?v=20261115-solar-slim">
+<link rel="stylesheet" href="style.css?v=20261118-planetary-sites-v4">
+<link rel="stylesheet" href="planets.css?v=20261118-planetary-sites-v4">
 </head>
 <body>
 
@@ -102,7 +102,7 @@
               <div class="planet-thumb earth-thumb"></div>
               <div class="planet-btn-info">
                 <span class="planet-name">Earth</span>
-                <span class="planet-role">14 Terrestrial Analogs</span>
+                <span class="planet-role">17 Terrestrial Analog Sites</span>
               </div>
             </button>
             <button class="planet-btn" data-body="moon">
@@ -216,15 +216,20 @@
         <div id="solarHero" class="solar-hero" tabindex="0" role="application" aria-label="Interactive Sun, Earth, Moon and Mars scope">
           <canvas id="ssGl" class="ss-gl"></canvas>
           <div id="ssLabels" class="ss-labels"></div>
+          <button type="button" id="ssPause" class="ss-pause" aria-label="Pause planetary motion" title="Pause planetary motion" aria-pressed="false">
+            <svg class="ss-pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+            <svg class="ss-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          </button>
 
           <!-- Best analog pair, fed by the similarity engine -->
           <div class="ss-target" id="targetSitePill">
             <span class="ss-tdot"></span>
-            <span class="ss-tlabel">TARGET PAIR:</span>
+            <span class="ss-tlabel">TOP-RANKED ANALOG:</span>
             <span class="ss-tval" id="targetSiteVal">Gale Crater (Mars)</span>
           </div>
 
           <aside id="ssInfo" class="ss-hud ss-hidden"><div class="ss-frame ss-pane"></div></aside>
+          <a class="ss-attribution" href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener noreferrer">Planet textures: Solar System Scope · CC BY 4.0</a>
         </div>
       </div>
 
@@ -244,14 +249,14 @@
             </div>
 
             <!-- Radial Progress Match Ring -->
-            <div class="match-ring-box" title="Confidence-Adjusted Multi-Parameter Match">
+            <div class="match-ring-box" title="Relative confidence-adjusted screening score; not a probability">
               <svg class="ring-svg" viewBox="0 0 44 44">
                 <circle class="ring-bg" cx="22" cy="22" r="18"/>
                 <circle class="ring-fg" id="matchRingCircle" cx="22" cy="22" r="18" stroke-dasharray="113.1" stroke-dashoffset="9.0"/>
               </svg>
               <div class="ring-text">
                 <span class="ring-num" id="matchPct">92%</span>
-                <span class="ring-sub">Match</span>
+                <span class="ring-sub">Screening</span>
               </div>
             </div>
           </div>
@@ -285,7 +290,7 @@
           <!-- Informational Synthesis Footnote -->
           <div class="region-info-note" id="regionNote">
             <span class="info-icon">ℹ</span>
-            <span class="info-text" id="regionNoteText">High similarity due to extreme aridity, hypobaric pressure, and volcanic basalt terrain.</span>
+            <span class="info-text" id="regionNoteText">Analog scores are confidence-adjusted screening indices based on curated, incomplete site data—not probabilities or confirmed equivalence.</span>
           </div>
 
           <!-- Action Buttons -->
@@ -665,7 +670,7 @@
 <script src="data.js?v=20261115"></script>
 <script src="engine.js?v=20261114"></script>
 <script src="graph.js?v=20261115-network-v8"></script>
-<script src="planets.js?v=20261115-solar-slim"></script>
-<script src="app.js?v=20261115-analog-cards-v1"></script>
+<script src="planets.js?v=20261118-planetary-sites-v4"></script>
+<script src="app.js?v=20261118-planetary-sites-v4"></script>
 </body>
 </html>
