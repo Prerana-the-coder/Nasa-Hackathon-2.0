@@ -45,10 +45,10 @@ const T = {
 
 /* ---------- bodies (visual scale, real periods in days) ---------- */
 const BODIES = [
-  { id: 'sun', name: 'SUN', r: 2.6, a: 0, tex: 'sun', spin: .02, info: ['1,392,700 km', '\u2014', '\u2014', '25 days', 'Holds 99.8% of the solar system\u2019s mass.'] },
-  { id: 'earth', name: 'EARTH', r: 1.2, a: 11.5, P: 365.25, ph: .75, tex: 'earth', spin: .25, info: ['12,742 km', '1.00 AU', '365.25 days', '23 h 56 m', 'The only known world with liquid surface water and life.'] },
-  { id: 'moon', name: 'MOON', r: .34, of: 'earth', dist: 2.4, P: 27.3, tex: 'moon', spin: .02, info: ['3,474 km', '384,400 km from Earth', '27.3 days', '27.3 days (tidally locked)', 'Earth\u2019s only natural satellite, and the only other world humans have visited.'] },
-  { id: 'mars', name: 'MARS', r: .7, a: 18.5, P: 687, ph: 3.2, tex: 'mars', spin: .24, info: ['6,779 km', '1.52 AU', '687 days', '24 h 37 m', 'Home to Olympus Mons, the tallest volcano known.'] }
+  { id: 'sun', name: 'SUN', r: 2.6, a: 0, tex: 'sun', rotationDays: 25, tiltDeg: 7.25, info: ['1,392,700 km', '\u2014', '\u2014', '25 days', 'Holds 99.8% of the solar system\u2019s mass.'] },
+  { id: 'earth', name: 'EARTH', r: 1.2, a: 11.5, P: 365.25, ph: .75, tex: 'earth', rotationDays: .9973, tiltDeg: 23.44, info: ['12,742 km', '1.00 AU', '365.25 days', '23 h 56 m', 'The only known world with liquid surface water and life.'] },
+  { id: 'moon', name: 'MOON', r: .34, of: 'earth', dist: 2.4, P: 27.3, tex: 'moon', rotationDays: 27.3, tiltDeg: 6.68, info: ['3,474 km', '384,400 km from Earth', '27.3 days', '27.3 days (tidally locked)', 'Earth\u2019s only natural satellite, and the only other world humans have visited.'] },
+  { id: 'mars', name: 'MARS', r: .7, a: 18.5, P: 687, ph: 3.2, tex: 'mars', rotationDays: 1.02595, tiltDeg: 25.19, info: ['6,779 km', '1.52 AU', '687 days', '24 h 37 m', 'Home to Olympus Mons, the tallest volcano known.'] }
 ];
 // bodies that carry analog sites in the dashboard
 const DASH_BODIES = new Set(['earth', 'moon', 'mars']);
@@ -67,7 +67,7 @@ function fail(host, msg) { const d = document.createElement('div'); d.className 
 function init(host, cb) {
   cb = cb || {};
   if (!host) return;
-  const canvas = $('.ss-gl', host), labelsEl = $('.ss-labels', host), infoBox = $('#ssInfo', host);
+  const canvas = $('.ss-gl', host), labelsEl = $('.ss-labels', host), infoBox = $('#ssInfo', host), pauseButton = $('#ssPause', host);
   if (typeof THREE === 'undefined' || !THREE.OrbitControls) { fail(host, 'The 3D engine could not be loaded. Check your connection and reload.'); return; }
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
@@ -82,6 +82,24 @@ function init(host, cb) {
   Object.assign(controls, { enableDamping: true, dampingFactor: .06, minDistance: 3, maxDistance: 600, maxPolarAngle: Math.PI * .92 });
   controls.target.set(0, 0, 0);
 
+  // Milky Way sky dome
+  {
+    const milkyWayTexture = new THREE.TextureLoader().load('assets/milky-way.jpg');
+    milkyWayTexture.encoding = THREE.sRGBEncoding;
+    milkyWayTexture.anisotropy = 8;
+    const milkyWay = new THREE.Mesh(
+      new THREE.SphereGeometry(900, 64, 32),
+      new THREE.MeshBasicMaterial({
+        map: milkyWayTexture,
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false
+      })
+    );
+    milkyWay.renderOrder = -10;
+    scene.add(milkyWay);
+  }
+
   scene.add(new THREE.AmbientLight(0x6a7a99, .35));
   scene.add(new THREE.PointLight(0xfff0d0, 2.2, 0, 1.2));
 
@@ -94,6 +112,34 @@ function init(host, cb) {
       c.set([b * (.8 + .2 * w), b * (.85 + .15 * w), b], i * 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.4, sizeAttenuation: false, vertexColors: true, fog: false }))); }
+
+  const starTwinkles = [];
+  {
+    let seed = 24681357;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+    const context = canvas.getContext('2d');
+    const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, 'rgba(255,255,255,1)');
+    gradient.addColorStop(.18, 'rgba(220,242,255,.82)');
+    gradient.addColorStop(1, 'rgba(120,190,255,0)');
+    context.fillStyle = gradient; context.fillRect(0, 0, 64, 64);
+    const map = new THREE.CanvasTexture(canvas);
+    for (let i = 0; i < 22; i++) {
+      const u = random() * 2 - 1, angle = random() * 6.2832, radius = 500 + random() * 130;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map, color: i % 4 === 0 ? 0x9ddcff : 0xe7f4ff,
+        transparent: true, opacity: .08, depthWrite: false, fog: false,
+        blending: THREE.AdditiveBlending
+      }));
+      const planar = Math.sqrt(1 - u * u);
+      sprite.position.set(Math.cos(angle) * planar * radius, u * radius, Math.sin(angle) * planar * radius);
+      const size = 1.8 + random() * 2.2;
+      sprite.scale.set(size, size, 1);
+      scene.add(sprite);
+      starTwinkles.push({ sprite, phase: random() * 6.2832, speed: .7 + random() * .8, brightness: .25 + random() * .4 });
+    }
+  }
 
   // constellation network
   const constel = new THREE.Group(); scene.add(constel);
@@ -117,20 +163,171 @@ function init(host, cb) {
     const m = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xc4beb2, size: .16, sizeAttenuation: true, transparent: true, opacity: .85 })); scene.add(m); return m; })();
 
   // sun glow
-  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 250; const g = c.getContext('2d'), r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
     r.addColorStop(0, 'rgba(255,210,100,.95)'); r.addColorStop(.25, 'rgba(255,170,50,.45)'); r.addColorStop(1, 'rgba(255,140,20,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); })();
 
   /* ---------- build bodies + orbits ---------- */
   const orbits = new THREE.Group(); scene.add(orbits);
   const linkGroup = new THREE.Group(); scene.add(linkGroup);
-  const sim = { ms: EPOCH, playing: true, daysPerSec: 5 };
+  const sim = { ms: EPOCH, playing: true, daysPerSec: 5, visualRotationScale: .01 };
+  if (pauseButton) {
+    pauseButton.addEventListener('click', () => {
+      sim.playing = !sim.playing;
+      const label = sim.playing ? 'Pause planetary motion' : 'Resume planetary motion';
+      pauseButton.setAttribute('aria-label', label);
+      pauseButton.setAttribute('title', label);
+      pauseButton.setAttribute('aria-pressed', String(!sim.playing));
+    });
+  }
   const d0 = sim.ms / 864e5;
+  const textureLoader = new THREE.TextureLoader();
+  const mapPaths = {
+    earth: 'assets/textures/earth-daymap.jpg',
+    mars: 'assets/textures/mars.jpg',
+    moon: 'assets/textures/moon.jpg'
+  };
+  const mapPicks = [];
+  const siteMarkers = [];
+  const markerObjects = new Map();
+  const markerGlowTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    r.addColorStop(0, 'rgba(255,255,255,1)');
+    r.addColorStop(.24, 'rgba(255,255,255,.92)');
+    r.addColorStop(.58, 'rgba(255,255,255,.25)');
+    r.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+  const makeAtmosphere = (color, opacity) => new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { glowColor: { value: new THREE.Color(color) }, glowOpacity: { value: opacity } },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vViewPosition;
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vViewPosition = -mvPosition.xyz;
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 glowColor;
+      uniform float glowOpacity;
+      varying vec3 vNormal;
+      varying vec3 vViewPosition;
+      void main() {
+        float rim = pow(1.0 - max(dot(normalize(vNormal), normalize(vViewPosition)), 0.0), 2.4);
+        gl_FragColor = vec4(glowColor, rim * glowOpacity);
+      }
+    `
+  });
 
   BODIES.forEach(b => {
     b.pivot = new THREE.Object3D(); scene.add(b.pivot);
+    b.surface = new THREE.Group();
+    b.surface.rotation.z = THREE.MathUtils.degToRad(b.tiltDeg || 0);
+    b.pivot.add(b.surface);
     const geo = new THREE.SphereGeometry(b.r, 48, 32), map = tex(T[b.tex]);
-    b.mesh = new THREE.Mesh(geo, b.id === 'sun' ? new THREE.MeshBasicMaterial({ map }) : new THREE.MeshStandardMaterial({ map, roughness: .9, metalness: 0 }));
-    b.mesh.rotation.z = .1; b.pivot.add(b.mesh); b.mesh.userData.body = b;
+    const material = b.id === 'sun'
+      ? new THREE.MeshBasicMaterial({ map })
+      : new THREE.MeshStandardMaterial({ map, roughness: .92, metalness: 0 });
+    b.mesh = new THREE.Mesh(geo, material);
+    b.surface.add(b.mesh);
+    b.mesh.userData.body = b;
+
+    if (mapPaths[b.id]) {
+      textureLoader.load(mapPaths[b.id], loadedMap => {
+        loadedMap.encoding = THREE.sRGBEncoding;
+        loadedMap.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        b.mesh.material.map = loadedMap;
+        b.mesh.material.needsUpdate = true;
+      }, undefined, error => {
+        console.error(`Unable to load ${b.name} surface map from ${mapPaths[b.id]}.`, error);
+      });
+    }
+
+    if (b.id === 'earth') {
+      const cloudMaterial = new THREE.MeshStandardMaterial({
+        transparent: true,
+        opacity: .24,
+        depthWrite: false,
+        roughness: 1
+      });
+      b.clouds = new THREE.Mesh(new THREE.SphereGeometry(b.r * 1.009, 48, 32), cloudMaterial);
+      b.surface.add(b.clouds);
+      textureLoader.load('assets/textures/earth-clouds.jpg', cloudsMap => {
+        cloudsMap.encoding = THREE.sRGBEncoding;
+        cloudsMap.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        cloudMaterial.map = cloudsMap;
+        cloudMaterial.alphaMap = cloudsMap;
+        cloudMaterial.needsUpdate = true;
+      }, undefined, error => {
+        console.error('Unable to load the Earth cloud map from assets/textures/earth-clouds.jpg.', error);
+      });
+      const atmosphere = new THREE.Mesh(
+        new THREE.SphereGeometry(b.r * 1.045, 48, 32),
+        makeAtmosphere(0x4ca8ff, .48)
+      );
+      b.surface.add(atmosphere);
+    } else if (b.id === 'mars') {
+      const atmosphere = new THREE.Mesh(
+        new THREE.SphereGeometry(b.r * 1.025, 48, 32),
+        makeAtmosphere(0xff865c, .2)
+      );
+      b.surface.add(atmosphere);
+    }
+
+    if (DASH_BODIES.has(b.id)) {
+      const markerColor = b.id === 'earth' ? 0xff8a50 : (b.id === 'mars' ? 0x38d8ff : 0xd8d7e6);
+      regionList().filter(region => region.body === b.id).forEach((region, index) => {
+        if (!Number.isFinite(region.lat) || !Number.isFinite(region.lon)) return;
+        const phi = (region.lon + 180) * Math.PI / 180;
+        const theta = (90 - region.lat) * Math.PI / 180;
+        const normal = new THREE.Vector3(
+          -Math.cos(phi) * Math.sin(theta),
+          Math.cos(theta),
+          Math.sin(phi) * Math.sin(theta)
+        ).normalize();
+        const marker = new THREE.Group();
+        marker.position.copy(normal).multiplyScalar(b.r * 1.025);
+        b.mesh.add(marker);
+        markerObjects.set(region.id, marker);
+
+        const coreRadius = b.r * .018;
+        const core = new THREE.Mesh(
+          new THREE.SphereGeometry(coreRadius, 12, 8),
+          new THREE.MeshBasicMaterial({ color: markerColor, depthWrite: false })
+        );
+        core.userData.regionId = region.id;
+        marker.add(core);
+        mapPicks.push(core);
+
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(coreRadius * 1.45, coreRadius * 1.85, 24),
+          new THREE.MeshBasicMaterial({ color: markerColor, transparent: true, opacity: .72, depthWrite: false, side: THREE.DoubleSide })
+        );
+        ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+        marker.add(ring);
+
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: markerGlowTex,
+          color: markerColor,
+          transparent: true,
+          opacity: .7,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        }));
+        const haloSize = coreRadius * 7;
+        halo.scale.set(haloSize, haloSize, 1);
+        marker.add(halo);
+        siteMarkers.push({ id: region.id, core, ring, halo, haloSize, phase: index * 1.7 });
+      });
+    }
+
     if (b.id === 'sun') { [[14, 1], [30, .45]].forEach(([s, o]) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, opacity: o, fog: false })); sp.scale.set(s, s, 1); b.pivot.add(sp); }); }
     if (b.a) { const pts = []; for (let k = 0; k <= 256; k++) { const t = k / 256 * 6.2832; pts.push(new THREE.Vector3(Math.cos(t) * b.a, 0, Math.sin(t) * b.a)); }
       orbits.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xdcecff, transparent: true, opacity: .6 }))); }
@@ -151,18 +348,22 @@ function init(host, cb) {
   let links = [];
   function rebuildLinks() {
     links.forEach(l => { linkGroup.remove(l.line); l.line.geometry.dispose(); l.line.material.dispose(); }); links = [];
-    const RM = regionMap(), seen = new Set();
+    const RM = regionMap();
     (state.arcs || []).forEach(a => {
       const ra = RM[a.from], rb = RM[a.to]; if (!ra || !rb) return;
       const A = byId(ra.body), B = byId(rb.body); if (!A || !B || A === B) return;
-      const key = [A.id, B.id].sort().join(); if (seen.has(key)) return; seen.add(key);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
       const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: a.color, transparent: true, opacity: .9, fog: false })); line.frustumCulled = false;
-      linkGroup.add(line); links.push({ A, B, line });
+      linkGroup.add(line);
+      links.push({
+        from: markerObjects.get(a.from) || A.pivot,
+        to: markerObjects.get(a.to) || B.pivot,
+        line
+      });
     });
   }
   const wa = new THREE.Vector3(), wb = new THREE.Vector3();
-  function updateLinks() { links.forEach(l => { l.A.pivot.getWorldPosition(wa); l.B.pivot.getWorldPosition(wb);
+  function updateLinks() { links.forEach(l => { l.from.getWorldPosition(wa); l.to.getWorldPosition(wb);
     const p = l.line.geometry.attributes.position; p.setXYZ(0, wa.x, wa.y, wa.z); p.setXYZ(1, wb.x, wb.y, wb.z); p.needsUpdate = true; }); }
 
   /* ---------- camera focus ---------- */
@@ -183,7 +384,8 @@ function init(host, cb) {
   }
   function chipsFor(b) {
     const rs = regionList().filter(r => r.body === b.id); if (!rs.length) return '';
-    return `<h3>ANALOG SITES</h3><div class="ss-chips">${rs.map(r => `<button type="button" class="ss-chip${r.id === state.activeRegion ? ' ss-on' : ''}" data-region="${esc(r.id)}">${esc(short(r.name))}</button>`).join('')}</div>`;
+    const siteLabel = b.id === 'earth' ? 'EARTH ANALOG SITES' : `${b.name} TARGET SITES`;
+    return `<h3>${siteLabel} · ${rs.length}</h3><p class="ss-marker-hint">Select a glowing surface marker or a site below.</p><div class="ss-chips">${rs.map(r => `<button type="button" class="ss-chip${r.id === state.activeRegion ? ' ss-on' : ''}" data-region="${esc(r.id)}">${esc(short(r.name))}</button>`).join('')}</div>`;
   }
   function select(b) {
     sel = b; $$('.ss-lbl', host).forEach(l => l.classList.toggle('ss-sel', l === b.label));
@@ -203,7 +405,11 @@ function init(host, cb) {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
     const ray = new THREE.Raycaster(), r = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
-    const hit = ray.intersectObjects(BODIES.map(b => b.mesh))[0]; if (hit) pick(hit.object.userData.body);
+    const hit = ray.intersectObjects([...mapPicks, ...BODIES.map(b => b.mesh)])[0];
+    if (hit) {
+      if (hit.object.userData.regionId) cb.region && cb.region(hit.object.userData.regionId);
+      else if (hit.object.userData.body) pick(hit.object.userData.body);
+    }
   });
   // Escape returns to the overview only while the scope itself has focus (never hijacks the dashboard)
   host.addEventListener('keydown', e => { if (e.key === 'Escape') overview(want.d); });
@@ -223,7 +429,29 @@ function init(host, cb) {
   function frame() {
     requestAnimationFrame(frame); const dt = Math.min(clk.getDelta(), .1);
     if (!host.clientWidth || document.hidden) return;   // home tab hidden: skip all work
-    if (sim.playing) { sim.ms += dt * sim.daysPerSec * 864e5; BODIES.forEach(b => b.mesh.rotation.y += dt * b.spin); belt.rotation.y += dt * .01; }
+    if (sim.playing) {
+      sim.ms += dt * sim.daysPerSec * 864e5;
+      BODIES.forEach(b => {
+        const rotationScale = sim.visualRotationScale * (b.id === 'sun' ? 2 : 1);
+        b.mesh.rotation.y += dt * sim.daysPerSec * rotationScale * 6.28318 / b.rotationDays;
+        if (b.clouds) b.clouds.rotation.y += dt * sim.daysPerSec * sim.visualRotationScale * 6.28318 / (b.rotationDays * .99);
+      });
+      belt.rotation.y += dt * .01;
+    }
+    starTwinkles.forEach(twinkle => {
+      const flash = Math.pow(Math.max(0, Math.sin(clk.elapsedTime * twinkle.speed + twinkle.phase)), 12);
+      twinkle.sprite.material.opacity = .08 + twinkle.brightness * flash;
+    });
+    siteMarkers.forEach(marker => {
+      const active = marker.id === state.activeRegion;
+      const pulse = 1 + Math.sin(clk.elapsedTime * 3.2 + marker.phase) * .1;
+      const scale = pulse * (active ? 1.45 : 1);
+      marker.core.scale.setScalar(scale);
+      marker.ring.scale.setScalar(scale);
+      marker.ring.material.opacity = active ? .98 : .72;
+      marker.halo.scale.set(marker.haloSize * scale, marker.haloSize * scale, 1);
+      marker.halo.material.opacity = active ? .95 : .7;
+    });
     place(); updateLinks(); applyCam(); controls.update(); labels(); renderer.render(scene, camera);
   }
 
@@ -233,7 +461,10 @@ function init(host, cb) {
     focus(id) { const b = byId(id); if (b) select(b); },
     overview() { overview(INNER); },
     setLinks(a) { state.arcs = a || []; rebuildLinks(); },
-    setActiveRegion(id) { state.activeRegion = id; $$('.ss-chip', host).forEach(c => c.classList.toggle('ss-on', c.dataset.region === id)); }
+    setActiveRegion(id) {
+      state.activeRegion = id;
+      $$('.ss-chip', host).forEach(c => c.classList.toggle('ss-on', c.dataset.region === id));
+    }
   });
   place(); rebuildLinks(); frame();
 }

@@ -122,6 +122,12 @@ document.addEventListener('DOMContentLoaded', () => {
   let bestMatch = null;
   let G         = null; // Knowledge graph
   let currentWeights = ENG.defaultWeights();
+  const earthSiteCount = REGIONS.filter(region => region.body === 'earth').length;
+  const earthRole = document.querySelector('.planet-btn[data-body="earth"] .planet-role');
+  if (earthRole) earthRole.textContent = `${earthSiteCount} Terrestrial Analog Sites`;
+  const analogCandidatesFor = region => REGIONS.filter(candidate =>
+    region.body === 'earth' ? candidate.body !== 'earth' : candidate.body === 'earth'
+  );
 
   /* ============================================================
      TAB SWITCHING NAVIGATION
@@ -272,7 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const orb = document.getElementById('miniOrb');
     if (bodyId === 'earth') {
       orb.className = 'mini-orb earth-thumb';
-      document.getElementById('overviewSub').textContent = '14 Terrestrial Analog Sites';
+      document.getElementById('overviewSub').textContent = `${regs.length} Terrestrial Analog Sites`;
       document.getElementById('statLbl2').textContent = 'Land Coverage';
       document.getElementById('statVal2').textContent = '29.2%';
       document.getElementById('statLbl3').textContent = 'Water Coverage';
@@ -367,13 +373,14 @@ document.addEventListener('DOMContentLoaded', () => {
       bannerImg.alt = r.name;
     }
 
-    // Best Extraterrestrial Analog Match calculation
-    const candidates = REGIONS.filter(x => x.body !== r.body);
+    // Rank Earth analogs for off-world targets, and off-world counterparts for Earth sites.
+    bestMatch = null;
+    const candidates = analogCandidatesFor(r);
     const ranked = ENG.rank(r, candidates, { weights: currentWeights });
 
     if (ranked.length) {
       bestMatch = ranked[0];
-      const matchScore = Math.round(bestMatch.adjusted || bestMatch.raw || 0);
+      const matchScore = Math.round(bestMatch.adjusted ?? 0);
 
       document.getElementById('matchPct').textContent = matchScore + '%';
 
@@ -387,11 +394,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
       // Dynamic Synthesis Note
       const expl = ENG.explain(bestMatch);
-      let note = `High similarity to ${bestMatch.B.name} due to matching `;
+      const analogType = r.body === 'earth' ? 'extraterrestrial counterpart' : 'terrestrial analog candidate';
+      let note = `${bestMatch.B.name} is the top-ranked ${analogType}. Confidence-adjusted screening score: ${bestMatch.adjusted.toFixed(1)}% across ${bestMatch.usedCount} comparable parameters; this relative score is not a probability or confirmed equivalence. `;
       if (expl.similar.length) {
-        note += expl.similar.map(s => s.split('(')[0].trim().toLowerCase()).join(', ') + '.';
+        note += 'Strongest available alignments: ' + expl.similar.map(s => s.split('(')[0].trim().toLowerCase()).join(', ') + '.';
       } else {
-        note += 'geomorphic and environmental parameters.';
+        note += 'No individual parameter similarity reached 50%.';
       }
       document.getElementById('regionNoteText').textContent = note;
     } else {
@@ -861,12 +869,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // 5. General Region Match Query
     const matched = REGIONS.find(r => q.includes(r.id) || q.includes(r.name.toLowerCase().split('(')[0].trim()));
     if (matched) {
-      const topMatches = ENG.rank(matched, REGIONS.filter(x => x.body !== matched.body)).slice(0, 2);
+      const topMatches = ENG.rank(matched, analogCandidatesFor(matched)).slice(0, 2);
       let res = `<strong>${matched.name} (${BODIES[matched.body].name}):</strong><br>${matched.desc}<br><br>`;
       if (topMatches.length) {
-        res += `<strong>Best Analog Matches:</strong><ol>`;
+        res += `<strong>Top-ranked screening analogs (relative scores, not probabilities):</strong><ol>`;
         topMatches.forEach(tm => {
-          res += `<li><strong>${tm.B.name}</strong> — ${Math.round(tm.adjusted)}% match score.</li>`;
+          res += `<li><strong>${tm.B.name}</strong> — ${Math.round(tm.adjusted)}% confidence-adjusted screening score.</li>`;
         });
         res += `</ol>`;
       }
@@ -874,7 +882,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     return `
-      Planetary Analog Intelligence combines 15 multi-body parameters (temperature, pressure, slope, mineralogy, radiation, water indicator) using a normalized Gaussian distance kernel. You can ask about specific sites (e.g. <em>Lonar Crater, Ladakh, Kutch, Atacama, Shackleton Crater</em>) or hardware testing suitability.
+      The catalog uses 15 curated planetary parameters and a normalized Gaussian screening index; its scores are relative, not probabilities or validated scientific equivalence. Off-world targets are ranked against Earth analog sites. Data coverage and source quality vary by parameter. Ask about sites (e.g. <em>Lonar Crater, Ladakh, Kutch, Atacama, Shackleton Crater</em>) or hardware testing suitability.
     `;
   }
 
@@ -882,7 +890,7 @@ document.addEventListener('DOMContentLoaded', () => {
      DYNAMIC 3D ANALOG TRAJECTORY ARCS
      ============================================================ */
   function updateDynamicAnalogArcs(r) {
-    const candidates = REGIONS.filter(x => x.body !== r.body);
+    const candidates = analogCandidatesFor(r);
     const ranked = ENG.rank(r, candidates, { weights: currentWeights });
     const topArcs = ranked.slice(0, 3).map(c => ({
       from: r.id,
@@ -1904,8 +1912,8 @@ document.addEventListener('DOMContentLoaded', () => {
               <span class="cmp-lens-score-num">${scorePct}%</span>
             </div>
           </div>
-          <div class="cmp-lens-score-label">Analog Match</div>
-          <div style="font-size:0.68rem;color:var(--text-dark);margin-top:2px;">κ = ${cmp.kappa.toFixed(2)} (${cmp.level})</div>
+          <div class="cmp-lens-score-label">Screening score</div>
+          <div style="font-size:0.68rem;color:var(--text-dark);margin-top:2px;">Evidence-grade factor κ = ${cmp.kappa.toFixed(2)}</div>
 
           <div class="cmp-delta-chips">
             <span class="cmp-delta-chip" title="Temperature Delta">ΔT: ${dTemp}</span>
@@ -1938,8 +1946,8 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
 
       <div class="cmp-meta" style="text-align:center;margin-bottom:12px">
-        Raw Gaussian Similarity: <strong>${cmp.raw !== null ? cmp.raw.toFixed(1) : '—'}%</strong> &bull;
-        Confidence Index: <strong>${cmp.level} (κ=${cmp.kappa.toFixed(2)})</strong> &bull;
+        Raw weighted screening similarity: <strong>${cmp.raw !== null ? cmp.raw.toFixed(1) : '—'}%</strong> &bull;
+        Evidence-grade confidence: <strong>${cmp.level} (κ=${cmp.kappa.toFixed(2)})</strong> &bull;
         ${cmp.usedCount} parameters evaluated (${cmp.missingCount} missing)
       </div>
     `;
@@ -1947,7 +1955,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (expl.similar.length) {
       html += `
         <div style="margin:10px 0;padding:10px;background:rgba(124,240,181,0.08);border-left:3px solid var(--accent-emerald);border-radius:4px;font-size:0.76rem">
-          <strong style="color:var(--accent-emerald)">Key Analog Corroborations:</strong>
+          <strong style="color:var(--accent-emerald)">Closest Parameter Similarities:</strong>
           <ul style="margin:4px 0 0 16px">${expl.similar.map(s => `<li>${s}</li>`).join('')}</ul>
         </div>
       `;
@@ -1956,7 +1964,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (expl.differs.length) {
       html += `
         <div style="margin:10px 0;padding:10px;background:rgba(255,138,80,0.08);border-left:3px solid var(--accent-mars);border-radius:4px;font-size:0.76rem">
-          <strong style="color:var(--accent-mars)">Critical Analogy Divergences:</strong>
+          <strong style="color:var(--accent-mars)">Largest Parameter Differences:</strong>
           <ul style="margin:4px 0 0 16px">${expl.differs.map(s => `<li>${s}</li>`).join('')}</ul>
         </div>
       `;
@@ -1969,7 +1977,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <th>Parameter</th>
             <th>${a.name}</th>
             <th>${b.name}</th>
-            <th>Similarity</th>
+            <th>Parameter similarity</th>
           </tr>
         </thead>
         <tbody>

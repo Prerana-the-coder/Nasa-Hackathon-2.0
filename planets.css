@@ -33,6 +33,18 @@
 
 /* ---------- body labels ---------- */
 .solar-hero .ss-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.solar-hero .ss-pause {
+  position: absolute; z-index: 7; top: 14px; right: 14px; display: grid; place-items: center;
+  width: 34px; height: 34px; padding: 0; border: 1px solid rgba(111, 176, 234, .42); border-radius: 50%;
+  background: rgba(9, 28, 62, .78); color: #cfe4ff; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35); backdrop-filter: blur(10px);
+  transition: color .2s ease, border-color .2s ease, background .2s ease, transform .2s ease;
+}
+.solar-hero .ss-pause:hover { transform: translateY(-1px); border-color: rgba(56, 216, 255, .72); color: #fff; background: rgba(15, 48, 86, .92); }
+.solar-hero .ss-pause[aria-pressed="true"] { border-color: rgba(56, 216, 255, .7); color: #65e4ff; }
+.solar-hero .ss-pause svg { width: 14px; height: 14px; fill: currentColor; }
+.solar-hero .ss-play-icon, .solar-hero .ss-pause[aria-pressed="true"] .ss-pause-icon { display: none; }
+.solar-hero .ss-pause[aria-pressed="true"] .ss-play-icon { display: block; }
 .solar-hero .ss-lbl {
   position: absolute; transform: translateX(-50%);
   color: var(--ss-lab); font-weight: 700; font-size: clamp(10px, 1.8vh, 16px); letter-spacing: .04em;
@@ -62,6 +74,12 @@
 .solar-hero .ss-tdot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-cyan, #38d8ff); box-shadow: 0 0 6px var(--accent-cyan, #38d8ff); }
 .solar-hero .ss-tlabel { flex: none; font-size: .65rem; color: var(--text-muted, #8ba3c7); font-weight: 600; letter-spacing: .5px; }
 .solar-hero .ss-tval { font-size: .68rem; color: var(--accent-cyan, #38d8ff); font-family: 'Space Grotesk', monospace; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.solar-hero .ss-attribution {
+  position: absolute; z-index: 4; left: 12px; bottom: 10px; padding: 3px 7px;
+  color: #9eb8d4; font-size: 9px; text-decoration: none; background: rgba(5, 14, 30, .58);
+  border: 1px solid rgba(143, 183, 224, .18); border-radius: 999px; backdrop-filter: blur(6px);
+}
+.solar-hero .ss-attribution:hover { color: #e0f0ff; border-color: rgba(143, 200, 255, .4); }
 
 /* ---------- body info panel ---------- */
 .solar-hero #ssInfo { right: 14px; top: 50%; transform: translateY(-50%); width: min(250px, 46%); }
@@ -73,6 +91,7 @@
 .solar-hero #ssInfo dt { color: var(--ss-lab); }
 .solar-hero #ssInfo dd { text-align: right; }
 .solar-hero #ssInfo p { font-size: 12.5px; line-height: 1.45; color: #b9cde6; }
+.solar-hero #ssInfo .ss-marker-hint { margin-top: -6px; font-size: 9px; color: #8ca9cb; }
 .solar-hero .ss-chips { display: flex; flex-wrap: wrap; gap: 4px; max-height: 112px; overflow-y: auto; }
 .solar-hero .ss-chip {
   background: rgba(47, 123, 208, .18); border: 1px solid rgba(47, 123, 208, .55); color: #cfe4ff; font: 700 11px/1.2 var(--ss-font);
@@ -80,7 +99,6 @@
 }
 .solar-hero .ss-chip:hover { background: rgba(47, 123, 208, .4); color: #fff; }
 .solar-hero .ss-chip.ss-on { background: rgba(56, 216, 255, .22); border-color: var(--accent-cyan, #38d8ff); color: #fff; }
-
 @media (max-width: 680px) {
   .solar-hero { min-height: 460px; }
   .solar-hero .ss-target { max-width: calc(100% - 28px); }
